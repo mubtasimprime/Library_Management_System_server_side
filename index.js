@@ -1,9 +1,12 @@
 const express = require("express");
 const cors = require("cors");
 const { MongoClient, ServerApiVersion } = require("mongodb");
+const admin = require("firebase-admin");
 require("dotenv").config();
 const app = express();
 const port = process.env.PORT || 3000;
+
+var serviceAccount = require("./admin_key.json");
 
 //middleware
 app.use(cors());
@@ -20,15 +23,44 @@ const client = new MongoClient(uri, {
   },
 });
 
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount),
+});
+
+const verifyFirebaseToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader) {
+    return res
+      .status(401)
+      .json({ message: "Unauthorized: Not token Provided" });
+  }
+
+  const idToken = authHeader.split(" ")[1];
+
+  try {
+    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    req.user = decodedToken;
+    next();
+  } catch (error) {
+    return res
+      .status(401)
+      .json({ message: "Unauthorized: Not token Provided" });
+  }
+};
+
 async function run() {
   try {
-    // Connect the client to the server	(optional starting in v4.7)
-    await client.connect();
-
     const bookCollection = client.db("LMS").collection("library_db");
 
     app.get("/all-books", async (req, res) => {
       const result = await bookCollection.find().toArray();
+      res.send(result);
+    });
+
+    app.get("/books/:category", async (req, res) => {
+      const category = req.params.category.toLowerCase();
+      const result = await bookCollection.find({ category }).toArray();
       res.send(result);
     });
 
@@ -50,7 +82,9 @@ async function run() {
 }
 run().catch(console.dir);
 
-app.get("/", (req, res) => {
+app.get("/", verifyFirebaseToken, async (req, res) => {
+  console.log(req.user);
+
   res.send("Server Running....Assignment 11");
 });
 
