@@ -1,6 +1,6 @@
 const express = require("express");
 const cors = require("cors");
-const { MongoClient, ServerApiVersion } = require("mongodb");
+const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const admin = require("firebase-admin");
 require("dotenv").config();
 const app = express();
@@ -69,6 +69,24 @@ async function run() {
     app.post("/add-books", async (req, res) => {
       const newBook = req.body;
       const result = await bookCollection.insertOne(newBook);
+      res.send(result);
+    });
+
+    app.get("/book/:id", async (req, res) => {
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const book = await bookCollection.findOne(query);
+      res.send(book);
+    });
+
+    app.put("/update-book-data/:id", async (req, res) => {
+      const data = req.body;
+      const id = req.params.id;
+      const query = { _id: new ObjectId(id) };
+      const updatedDoc = {
+        $set: data,
+      };
+      const result = await bookCollection.updateOne(query, updatedDoc);
       res.send(result);
     });
 
