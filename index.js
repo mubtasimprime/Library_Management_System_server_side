@@ -79,6 +79,70 @@ async function run() {
       res.send(book);
     });
 
+    const borrowedCollection = client.db("LMS").collection("borrowed_books");
+
+    app.post("/borrow", async (req, res) => {
+      try {
+        const { bookId, userName, userEmail, returnDate } = req.body;
+
+        // Find the book
+        const book = await bookCollection.findOne({
+          _id: new ObjectId(bookId),
+        });
+        if (!book) {
+          return res
+            .status(404)
+            .json({ success: false, message: "Book not found" });
+        }
+
+        if (book.quantity <= 0) {
+          return res
+            .status(400)
+            .json({ success: false, message: "Book is out of stock" });
+        }
+
+        // Save borrow record
+        const borrowData = {
+          bookId: new ObjectId(bookId),
+          bookName: book.name,
+          userName,
+          userEmail,
+          returnDate,
+          image: book.image,
+          borrowedAt: new Date(),
+        };
+
+        await borrowedCollection.insertOne(borrowData);
+
+        // Decrement book quantity
+        await bookCollection.updateOne(
+          { _id: new ObjectId(bookId) },
+          { $inc: { quantity: -1 } }
+        );
+
+        res.send({ success: true, message: "Book borrowed successfully" });
+      } catch (error) {
+        console.error("Borrow Error:", error);
+        res
+          .status(500)
+          .json({ success: false, message: "Internal server error" });
+      }
+    });
+
+    app.get("/borrowed-books", verifyFirebaseToken, async (req, res) => {
+      try {
+        const userEmail = req.user.email;
+        const result = await borrowedCollection
+          .find({ userEmail })
+          .sort({ borrowedAt: -1 })
+          .toArray();
+        res.send(result);
+      } catch (err) {
+        console.error("Error fetching borrowed books:", err);
+        res.status(500).send({ message: "Internal server error" });
+      }
+    });
+
     app.put("/update-book-data/:id", async (req, res) => {
       const data = req.body;
       const id = req.params.id;
