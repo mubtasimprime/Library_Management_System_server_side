@@ -59,8 +59,10 @@ async function run() {
     });
 
     app.get("/books/:category", async (req, res) => {
-      const category = req.params.category.toLowerCase();
-      const result = await bookCollection.find({ category }).toArray();
+      const category = req.params.category;
+      const result = await bookCollection
+        .find({ category: { $regex: new RegExp(`^${category}$`, "i") } })
+        .toArray();
       res.send(result);
     });
 
