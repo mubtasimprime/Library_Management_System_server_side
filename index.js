@@ -6,7 +6,7 @@ require("dotenv").config();
 const app = express();
 const port = process.env.PORT || 3000;
 
-var serviceAccount = require("./admin_key.json");
+// var serviceAccount = require("./admin_key.json");
 
 //middleware
 app.use(cors());
