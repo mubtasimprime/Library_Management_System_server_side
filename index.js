@@ -23,35 +23,36 @@ const client = new MongoClient(uri, {
   },
 });
 
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount),
-});
+// admin.initializeApp({
+//   credential: admin.credential.cert(serviceAccount),
+// });
 
-const verifyFirebaseToken = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
+// const verifyFirebaseToken = async (req, res, next) => {
+//   const authHeader = req.headers.authorization;
 
-  if (!authHeader) {
-    return res
-      .status(401)
-      .json({ message: "Unauthorized: Not token Provided" });
-  }
+//   if (!authHeader) {
+//     return res
+//       .status(401)
+//       .json({ message: "Unauthorized: Not token Provided" });
+//   }
 
-  const idToken = authHeader.split(" ")[1];
+//   const idToken = authHeader.split(" ")[1];
 
-  try {
-    const decodedToken = await admin.auth().verifyIdToken(idToken);
-    req.user = decodedToken;
-    next();
-  } catch (error) {
-    return res
-      .status(401)
-      .json({ message: "Unauthorized: Not token Provided" });
-  }
-};
+//   try {
+//     const decodedToken = await admin.auth().verifyIdToken(idToken);
+//     req.user = decodedToken;
+//     next();
+//   } catch (error) {
+//     return res
+//       .status(401)
+//       .json({ message: "Unauthorized: Not token Provided" });
+//   }
+// };
 
 async function run() {
   try {
     const bookCollection = client.db("LMS").collection("library_db");
+    const borrowedCollection = client.db("LMS").collection("borrowed_books");
 
     app.get("/all-books", async (req, res) => {
       const result = await bookCollection.find().toArray();
@@ -66,6 +67,36 @@ async function run() {
       res.send(result);
     });
 
+    app.put("/update-profile", async (req, res) => {
+      const { userEmail, userName, image } = req.body;
+
+      if (!userEmail) {
+        return res
+          .status(400)
+          .json({ success: false, message: "User email is required" });
+      }
+
+      try {
+        const result = await client
+          .db("LMS")
+          .collection("users")
+          .updateOne(
+            { email: userEmail },
+            { $set: { name: userName, photoURL: image } },
+            { upsert: true }
+          );
+
+        res.send({
+          success: true,
+          message: "Profile updated successfully",
+          result,
+        });
+      } catch (err) {
+        console.error(err);
+        res.status(500).send({ success: false, message: "Server error" });
+      }
+    });
+
     app.post("/add-books", async (req, res) => {
       const newBook = req.body;
       const result = await bookCollection.insertOne(newBook);
@@ -78,8 +109,6 @@ async function run() {
       const book = await bookCollection.findOne(query);
       res.send(book);
     });
-
-    const borrowedCollection = client.db("LMS").collection("borrowed_books");
 
     app.post("/borrow", async (req, res) => {
       const { bookId, userName, userEmail, returnDate } = req.body;
